@@ -1,0 +1,21 @@
+# agent-bridge-mcp systemd unit template
+# Install: cp to /etc/systemd/system/agent-bridge-mcp.service, then
+#   systemctl daemon-reload && systemctl enable --now agent-bridge-mcp
+# Place config.yaml next to the WorkingDirectory below.
+
+[Unit]
+Description=agent-bridge-mcp (local CLI agent exposed as remote MCP)
+After=network-online.target
+
+[Service]
+User=YOURUSER
+WorkingDirectory=/opt/agent-bridge
+ExecStart=/opt/agent-bridge/.venv/bin/agent-bridge-mcp --config /opt/agent-bridge/config.yaml
+Restart=on-failure
+RestartSec=3
+
+# NOTE: a restart kills in-flight turns (subprocesses die with the cgroup).
+# Check state/requests.jsonl for running requests before restarting.
+
+[Install]
+WantedBy=multi-user.target

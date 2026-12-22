@@ -1,0 +1,15 @@
+# secrets & runtime state — never commit
+token.txt
+*.token
+.env
+state/
+work/
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/

@@ -1,0 +1,40 @@
+# agent-bridge-mcp example configuration — Hermes backend
+# Copy to config.yaml, adjust, and export any ${VARS} referenced below.
+
+server:
+  name: agent-bridge
+  host: 127.0.0.1        # bind localhost; put a reverse proxy in front for TLS
+  port: 8090
+
+auth:
+  tokens:                # token -> client identity (drives per-client sessions)
+    "${BRIDGE_TOKEN_TIM}": tim
+    "${BRIDGE_TOKEN_CLAUDE}": claude
+
+backend:
+  # Hermes: one-shot `hermes chat` subprocesses resuming a per-client session
+  command: hermes
+  base_args: ["chat"]
+  query_args: ["--query-file", "{query_file}"]
+  cwd_args: ["--in", "{cwd}"]
+  format_args: ["--format", "text"]
+  resume_args: ["--resume", "{session_id}"]
+  answer_parser: hermes_text          # or set answer_regex: "<custom regex>"
+  session_strategy: hermes_state_db   # finds session ids in the agent's state DB
+  state_db: ~/.hermes/state.db
+  sync_wait_limit: 90                 # keep below your proxy's idle timeout (~100s on Cloudflare)
+  chat_wait_limit: 60
+  bg_timeout: 1200                    # hard cap for background turns
+
+paths:
+  state_dir: ./state                  # sessions/, conversations.json, requests.jsonl
+  work_dir: ./work                    # per-client working directories
+
+# optional: push every Q&A to the owner (best-effort, never blocks replies)
+# notify:
+#   telegram:
+#     chat_id: "123456789"
+#     token_env: TELEGRAM_BOT_TOKEN
+
+# optional: archive conversations idle longer than N hours (0 = off, recommended on)
+conversation_ttl_hours: 24

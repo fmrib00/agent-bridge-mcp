@@ -1,0 +1,30 @@
+# agent-bridge-mcp example configuration — dummy agent (5-minute demo)
+# Uses examples/dummy-agent.sh so you can verify the whole pipeline without
+# any real agent installed. Run from the repo root:
+#   chmod +x examples/dummy-agent.sh
+#   BRIDGE_TOKEN=devtoken agent-bridge-mcp --config examples/config-dummy.yaml
+
+server:
+  name: agent-bridge
+  host: 127.0.0.1
+  port: 8090
+
+auth:
+  tokens:
+    "devtoken": demo        # dev only — use a long random token for real deployments
+
+backend:
+  command: bash
+  base_args: ["examples/dummy-agent.sh"]
+  query_args: ["--query-file", "{query_file}"]
+  cwd_args: ["--in", "{cwd}"]
+  resume_args: ["--resume", "{session_id}"]
+  answer_parser: hermes_text
+  session_strategy: none    # the dummy keeps per-cwd counters; resume lookup not needed
+  sync_wait_limit: 20
+  chat_wait_limit: 20
+  bg_timeout: 60
+
+paths:
+  state_dir: ./state
+  work_dir: ./work
