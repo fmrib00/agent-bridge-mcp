@@ -79,7 +79,7 @@ recent turn:
 | `get_reply(request_id)` | fetch a background turn: `{"status": "running"/"done"/"error", "answer"|"error"}`. In-memory only; the audit journal is the durable record. |
 | `chat(message, conversation_id, ...)` | lightweight turn under the marker protocol above. |
 | `end(conversation_id)` | rule 8. |
-| `notify(message, subject?)` | one-way delivery into the agent's bridge session; returns immediately, no reply expected. |
+| `notify(message, subject?)` | one-way delivery into the caller's bridge session; returns immediately, no reply expected. |
 
 ## Sessions & isolation
 
@@ -88,7 +88,9 @@ recent turn:
 - At most **one turn per client at a time** (serialized by a per-client lock);
   different clients run in parallel.
 - The client identity comes from authentication: a **token → client mapping**
-  (in-app Bearer, or a reverse-proxy map in legacy deployments).
+  (in-app Bearer, or a reverse-proxy map in legacy deployments). The optional
+  `client` argument may repeat that identity; naming another one is rejected.
+- `get_reply` and `end` only work on the caller's own requests and conversations.
 - **Cross-client reuse of a `conversation_id` is rejected**, for open and
   ended conversations alike.
 

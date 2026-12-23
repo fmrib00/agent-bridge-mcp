@@ -1,8 +1,8 @@
 """In-app Bearer authentication with token -> client-name mapping.
 
 Unlike a plain shared token, each token maps to a client identity. The mapped
-name becomes the DEFAULT client for all tool calls on that connection (the
-`client` tool argument overrides it), which is what drives per-client session
+name is the client for all tool calls on that connection (a `client` tool
+argument naming anyone else is rejected), which is what drives per-client session
 isolation — mirroring what an nginx `map` used to do in deployments that
 authenticated at the reverse proxy.
 """
