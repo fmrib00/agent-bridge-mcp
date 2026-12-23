@@ -92,7 +92,7 @@ Claude Code `.mcp.json`, and generic MCP clients.
 - Generate long random tokens (`openssl rand -hex 24`); one per client.
 - Bind `127.0.0.1` and terminate TLS at a proxy, or expose directly with
   TLS if you accept the token-in-header model.
-- `state/` contains audit journals and conversation state; `work/` contains
+- `state/` contains audit journals (full text of every question and answer) and conversation state; `work/` contains
   client working directories. Both are gitignored — never publish them.
 - The bridged agent runs with **its own full tool access**. Only give bridge
   tokens to clients you would trust with that agent.

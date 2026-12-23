@@ -127,7 +127,9 @@ class Backend:
         self.parse = build_parser(cfg)
         self.sessions = SessionStore(state_dir, cfg.get("session_strategy", "none"),
                                      cfg.get("state_db"))
-        self.work_base = Path(work_dir)
+        # absolute and symlink-free: hermes_state_db looks sessions up by the cwd
+        # the agent recorded, which never matches a relative path
+        self.work_base = Path(work_dir).resolve()
         self.work_base.mkdir(parents=True, exist_ok=True)
         Path(state_dir).mkdir(parents=True, exist_ok=True)
 
@@ -162,48 +164,35 @@ class Backend:
                 cmd += [sub(a) for a in resume]
         return cmd
 
-    def start_turn(self, question: str, wait_seconds: int, session_id: str | None,
-                   cwd: str):
-        """Start a one-shot agent turn. Returns (answer, None) on completion in
-        wait_seconds, else (None, pending) — caller decides sync vs background."""
+    def run_turn(self, question: str, client: str, timeout: float) -> tuple[str, int | None]:
+        """Run one agent turn to completion in the client's session and work dir.
+        Returns (answer, exit code); the code is None if the turn hit `timeout`
+        and was killed. The session id is stored after every turn that exits."""
+        cwd = self.work_dir(client)
         state_dir = self.sessions.dir.parent
         qf = tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False,
-                                         dir=state_dir)
-        qf.write(question)
-        qf.close()
-        out_f = tempfile.NamedTemporaryFile("w", suffix=".out", delete=False,
+                                         dir=state_dir, encoding="utf-8")
+        out_f = tempfile.NamedTemporaryFile("wb", suffix=".out", delete=False,
                                             dir=state_dir)
-        out_f.close()
-        cmd = self._cmd(qf.name, cwd, session_id)
-        proc = subprocess.Popen(cmd, stdout=open(out_f.name, "wb"),
-                                stderr=subprocess.DEVNULL,
-                                stdin=subprocess.DEVNULL, cwd=cwd)
         try:
-            proc.wait(timeout=wait_seconds)
-            answer = self.parse(Path(out_f.name).read_bytes().decode("utf-8", "replace"))
-            self.finish(qf.name, out_f.name, client=None, cwd=cwd)
-            return answer, None
-        except subprocess.TimeoutExpired:
-            return None, (proc, qf.name, out_f.name)
-        except Exception:
-            self.finish(qf.name, out_f.name, client=None, cwd=cwd)
-            raise
-
-    def collect(self, pending) -> tuple[str, int]:
-        """Read out a finished background process started by start_turn."""
-        proc, qf, out_f = pending
-        answer = self.parse(Path(out_f).read_bytes().decode("utf-8", "replace"))
-        return answer, proc.returncode
-
-    def finish(self, qf, out_f, client: str | None, cwd: str | None):
-        """Persist the session id (first run) and clean temp files."""
-        try:
-            if client and cwd:
-                self.sessions.resolve_after_run(client, cwd)
-        except Exception:
-            pass
-        for p in (qf, out_f):
+            with qf:
+                qf.write(question)
+            with out_f:
+                proc = subprocess.Popen(
+                    self._cmd(qf.name, cwd, self.sessions.get(client)),
+                    stdout=out_f, stderr=subprocess.DEVNULL,
+                    stdin=subprocess.DEVNULL, cwd=cwd)
             try:
-                os.unlink(p)
-            except OSError:
-                pass
+                code = proc.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+                return "", None
+            self.sessions.resolve_after_run(client, cwd)
+            return self.parse(Path(out_f.name).read_bytes().decode("utf-8", "replace")), code
+        finally:
+            for p in (qf.name, out_f.name):
+                try:
+                    os.unlink(p)
+                except OSError:
+                    pass

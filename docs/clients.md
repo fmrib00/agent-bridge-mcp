@@ -8,7 +8,8 @@ Any client that speaks **remote Streamable-HTTP MCP** can connect.
 - **Auth**: HTTP header `Authorization: Bearer <token>` — wrong/missing token → `401`
 - Each token maps to a **client identity** on the server; that identity owns
   a persistent session and work directory. Ask the server owner which client
-  name you were mapped to (you rarely need to pass `client` explicitly).
+  name you were mapped to. You never need to pass `client`; naming a client
+  other than your own is rejected.
 
 ## Hermes Agent (config.yaml)
 

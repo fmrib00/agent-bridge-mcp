@@ -39,7 +39,7 @@ class ConversationStore:
     def __init__(self, path: str, ttl_hours: float = 0):
         self.path = path
         self.ttl_hours = ttl_hours
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
 
     # -- internals ---------------------------------------------------------
 
@@ -94,6 +94,15 @@ class ConversationStore:
                                f"'{rec.get('client')}' and cannot be reused across clients.")
             return True, rec
 
+    def open_turn(self, conversation_id: str, client: str):
+        """check() and mark active in one step, so a close happening in between
+        cannot be undone. Returns (ok, record_or_error) like check()."""
+        with self._lock:
+            ok, rec = self.check(conversation_id, client)
+            if ok:
+                self.upsert(conversation_id, client)
+            return ok, rec
+
     def upsert(self, conversation_id: str, client: str, status="active", reason=None):
         with self._lock:
             convs = self._load()
@@ -118,6 +127,9 @@ class ConversationStore:
             if rec is None:
                 return (f"conversation {conversation_id} not found (never created "
                         f"via chat, or server state was cleared)")
+            if rec.get("client") != client:
+                return (f"conversation {conversation_id} belongs to client "
+                        f"'{rec.get('client')}' and cannot be ended by another client.")
             if rec.get("status") == "ended":
                 return f"already-ended: {conversation_id}"
             rec["status"] = "ended"
